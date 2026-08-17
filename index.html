@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AF Calculator — คำนวณเพิ่ม/ลดน้ำมัน</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#12181a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AF Calc">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+  :root{
+    --bg: #12181a;
+    --panel: #1a2226;
+    --panel-edge: #24302f7d;
+    --dial: #0d1315;
+    --lean: #ff8a3d;
+    --rich: #3ddcff;
+    --neutral: #8fe388;
+    --text: #eef4f2;
+    --muted: #7c8f8c;
+    --needle: #f4f4f0;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background: radial-gradient(ellipse at 50% -10%, #202b2c 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    min-height: 100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding: 28px 16px;
+  }
+
+  .rig{
+    width: 100%;
+    max-width: 460px;
+  }
+
+  .eyebrow{
+    font-family:'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+    padding-left: 4px;
+  }
+
+  h1{
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    margin: 0 0 20px 4px;
+  }
+  h1 span{ color: var(--lean); }
+
+  .panel{
+    background: linear-gradient(180deg, var(--panel) 0%, #151c1e 100%);
+    border: 1px solid var(--panel-edge);
+    border-radius: 18px;
+    padding: 22px 20px 18px;
+    box-shadow: 0 20px 40px -20px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.03);
+    position: relative;
+  }
+  .panel::before{
+    content:'';
+    position:absolute; top:10px; left:14px; right:14px;
+    height:1px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.06), transparent);
+  }
+
+  .field{ margin-bottom: 16px; }
+  .field label{
+    display:flex; justify-content:space-between; align-items:baseline;
+    font-size: 13px; letter-spacing: 1px; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 6px; font-weight:600;
+  }
+  .field label .unit{ font-family:'JetBrains Mono',monospace; font-size:11px; color:#54615f; text-transform:none; letter-spacing:0;}
+
+  .input-wrap{ position:relative; }
+  input[type=number]{
+    width: 100%;
+    background: var(--dial);
+    border: 1px solid #2b3a38;
+    border-radius: 10px;
+    color: var(--text);
+    font-family:'JetBrains Mono', monospace;
+    font-size: 22px;
+    font-weight: 500;
+    padding: 12px 14px;
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
+    -moz-appearance: textfield;
+  }
+  input[type=number]::-webkit-outer-spin-button,
+  input[type=number]::-webkit-inner-spin-button{ -webkit-appearance:none; margin:0; }
+  input[type=number]:focus{
+    border-color: var(--lean);
+    box-shadow: 0 0 0 3px rgba(255,138,61,0.15);
+  }
+
+  .divider{
+    height:1px;
+    background: repeating-linear-gradient(90deg, #2b3a38 0 6px, transparent 6px 11px);
+    margin: 18px 0 16px;
+  }
+
+  .readout{
+    background: var(--dial);
+    border: 1px solid #24302f;
+    border-radius: 14px;
+    padding: 18px 16px;
+    text-align:center;
+    position: relative;
+    overflow:hidden;
+  }
+  .readout .tag{
+    font-family:'JetBrains Mono', monospace;
+    font-size: 11px; letter-spacing: 3px; text-transform:uppercase;
+    color: var(--muted);
+  }
+  .readout .pct{
+    font-family:'JetBrains Mono', monospace;
+    font-size: 46px;
+    font-weight: 700;
+    line-height: 1.15;
+    margin: 4px 0 2px;
+    transition: color .2s;
+  }
+  .readout .verdict{
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+  .readout .verdict.lean{ color: var(--lean); }
+  .readout .verdict.rich{ color: var(--rich); }
+  .readout .verdict.neutral{ color: var(--neutral); }
+
+  .bar-track{
+    margin-top: 14px;
+    height: 8px;
+    border-radius: 6px;
+    background: #0a0f10;
+    position: relative;
+    overflow: hidden;
+    border: 1px solid #22302e;
+  }
+  .bar-mid{
+    position:absolute; left:50%; top:0; bottom:0; width:2px;
+    background: #3a4a47; transform: translateX(-1px);
+  }
+  .bar-fill{
+    position:absolute; top:0; bottom:0;
+    width: 0%;
+    left: 50%;
+    background: var(--lean);
+    transition: width .25s ease, background .25s ease, left .25s ease;
+    border-radius: 6px;
+  }
+
+  .result-row{
+    display:flex; justify-content:space-between;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px dashed #24302f;
+    font-family:'JetBrains Mono', monospace;
+    font-size: 13px;
+  }
+  .result-row .k{ color: var(--muted); }
+  .result-row .v{ color: var(--text); font-weight:600; }
+
+  .injector-toggle{
+    margin-top: 14px;
+  }
+  .injector-toggle summary{
+    cursor:pointer;
+    font-size: 13px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    font-weight: 600;
+    padding: 4px 0;
+    list-style: none;
+    display:flex; align-items:center; gap:6px;
+  }
+  .injector-toggle summary::-webkit-details-marker{ display:none; }
+  .injector-toggle summary::before{
+    content:'▸';
+    font-size: 11px;
+    transition: transform .15s;
+    color: var(--lean);
+  }
+  .injector-toggle[open] summary::before{ transform: rotate(90deg); }
+  .injector-body{ padding-top: 12px; }
+
+  footer{
+    text-align:center;
+    margin-top: 14px;
+    font-family:'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    letter-spacing: 1px;
+    color: #4c5a58;
+  }
+
+  .install-btn{
+    display:block;
+    width:100%;
+    margin-top: 16px;
+    padding: 13px 16px;
+    background: var(--lean);
+    color: #12181a;
+    border: none;
+    border-radius: 10px;
+    font-family:'Rajdhani', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    transition: filter .15s, transform .1s;
+  }
+  .install-btn:hover{ filter: brightness(1.08); }
+  .install-btn:active{ transform: scale(0.98); }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="rig">
+  <div class="eyebrow">FUEL TUNING · AFR OFFSET</div>
+  <h1>คำนวณ<span>เพิ่ม/ลด</span>น้ำมัน</h1>
+
+  <div class="panel">
+    <div class="field">
+      <label>AFR เป้าหมาย <span class="unit">TARGET</span></label>
+      <div class="input-wrap">
+        <input type="number" id="target" step="0.1" placeholder="เช่น 13.2" inputmode="decimal">
+      </div>
+    </div>
+
+    <div class="field">
+      <label>AFR ที่วัดได้จริง <span class="unit">MEASURED</span></label>
+      <div class="input-wrap">
+        <input type="number" id="measured" step="0.1" placeholder="เช่น 14.5" inputmode="decimal">
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="readout">
+      <div class="tag">ผลการปรับ</div>
+      <div class="pct" id="pctOut">—</div>
+      <div class="verdict neutral" id="verdictOut">กรอกค่าเพื่อคำนวณ</div>
+
+      <div class="bar-track">
+        <div class="bar-mid"></div>
+        <div class="bar-fill" id="barFill"></div>
+      </div>
+
+      <div class="result-row">
+        <span class="k">ผลต่าง AFR</span>
+        <span class="v" id="diffOut">—</span>
+      </div>
+    </div>
+
+    <details class="injector-toggle">
+      <summary>คำนวณค่าฉีดน้ำมันใหม่ (ไม่บังคับ)</summary>
+      <div class="injector-body">
+        <div class="field" style="margin-bottom:10px;">
+          <label>ค่าฉีดน้ำมันเดิม <span class="unit">MS / DUTY / MAP VALUE</span></label>
+          <div class="input-wrap">
+            <input type="number" id="oldFuel" step="0.01" placeholder="เช่น 12.50" inputmode="decimal">
+          </div>
+        </div>
+        <div class="result-row" style="border-top:none; margin-top:2px; padding-top:0;">
+          <span class="k">ค่าฉีดน้ำมันใหม่</span>
+          <span class="v" id="newFuelOut">—</span>
+        </div>
+      </div>
+    </details>
+  </div>
+
+  <button id="installBtn" class="install-btn" hidden>ติดตั้งแอพลงเครื่อง</button>
+
+  <footer>% = (วัดได้ − เป้าหมาย) ÷ เป้าหมาย × 100</footer>
+</div>
+
+<script>
+  const targetEl = document.getElementById('target');
+  const measuredEl = document.getElementById('measured');
+  const oldFuelEl = document.getElementById('oldFuel');
+
+  const pctOut = document.getElementById('pctOut');
+  const verdictOut = document.getElementById('verdictOut');
+  const diffOut = document.getElementById('diffOut');
+  const barFill = document.getElementById('barFill');
+  const newFuelOut = document.getElementById('newFuelOut');
+
+  function calc(){
+    const target = parseFloat(targetEl.value);
+    const measured = parseFloat(measuredEl.value);
+
+    if(isNaN(target) || isNaN(measured) || target === 0){
+      pctOut.textContent = '—';
+      pctOut.style.color = 'var(--text)';
+      verdictOut.textContent = 'กรอกค่าเพื่อคำนวณ';
+      verdictOut.className = 'verdict neutral';
+      diffOut.textContent = '—';
+      barFill.style.width = '0%';
+      newFuelOut.textContent = '—';
+      return;
+    }
+
+    const diff = measured - target;
+    const pct = (diff / target) * 100;
+    const sign = pct > 0 ? '+' : '';
+    pctOut.textContent = sign + pct.toFixed(2) + '%';
+    diffOut.textContent = (diff > 0 ? '+' : '') + diff.toFixed(2) + ' AFR';
+
+    if(Math.abs(pct) < 0.15){
+      verdictOut.textContent = 'อยู่ในเป้าหมายแล้ว';
+      verdictOut.className = 'verdict neutral';
+      pctOut.style.color = 'var(--neutral)';
+    } else if(pct > 0){
+      verdictOut.textContent = 'บางเกินไป → เพิ่มน้ำมัน';
+      verdictOut.className = 'verdict lean';
+      pctOut.style.color = 'var(--lean)';
+    } else {
+      verdictOut.textContent = 'หนาเกินไป → ลดน้ำมัน';
+      verdictOut.className = 'verdict rich';
+      pctOut.style.color = 'var(--rich)';
+    }
+
+    const clamped = Math.max(-30, Math.min(30, pct));
+    const widthPct = Math.abs(clamped) / 30 * 50;
+    if(clamped >= 0){
+      barFill.style.left = '50%';
+      barFill.style.width = widthPct + '%';
+    } else {
+      barFill.style.left = (50 - widthPct) + '%';
+      barFill.style.width = widthPct + '%';
+    }
+    barFill.style.background = pct >= 0 ? 'var(--lean)' : 'var(--rich)';
+
+    const oldFuel = parseFloat(oldFuelEl.value);
+    if(!isNaN(oldFuel)){
+      const newFuel = oldFuel * (1 + pct/100);
+      newFuelOut.textContent = newFuel.toFixed(3);
+    } else {
+      newFuelOut.textContent = '—';
+    }
+  }
+
+  [targetEl, measuredEl, oldFuelEl].forEach(el => el.addEventListener('input', calc));
+  calc();
+
+  // PWA: register service worker
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    });
+  }
+
+  // PWA: install prompt
+  let deferredPrompt;
+  const installBtn = document.getElementById('installBtn');
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    installBtn.hidden = false;
+  });
+  installBtn.addEventListener('click', async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    installBtn.hidden = true;
+  });
+  window.addEventListener('appinstalled', () => {
+    installBtn.hidden = true;
+  });
+</script>
+
+</body>
+</html>
